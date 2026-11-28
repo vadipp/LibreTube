@@ -132,10 +132,11 @@ class DataManagementSettings : BasePreferenceFragment() {
     }
 
     private fun showInstanceSelectionDialog(preference: ListPreference) {
+        val title = getString(R.string.auth_instance)
         SelectInstanceDialog()
             .apply {
                 arguments = bundleOf(
-                    SelectInstanceDialog.SELECT_INSTANCE_TITLE_EXTRA to getString(R.string.auth_instance),
+                    SelectInstanceDialog.SELECT_INSTANCE_TITLE_EXTRA to title,
                     SelectInstanceDialog.SELECT_INSTANCE_CURRENT_INSTANCE_API_URL_EXTRA to preference.value
                 )
             }
