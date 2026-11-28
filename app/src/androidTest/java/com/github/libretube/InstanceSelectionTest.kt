@@ -21,7 +21,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class InstanceSelectionTest {
     @Test fun accountInstanceSelectorOpensAndAllowsAddingAnInstance() {
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
         val oldSync = PreferenceHelper.getString(PreferenceKeys.SYNC_SERVER_TYPE, "none")
         val oldApi = PreferenceHelper.getString(PreferenceKeys.AUTH_INSTANCE, "https://api.example.com/")
         try {
@@ -45,6 +46,10 @@ class InstanceSelectionTest {
                         selector.requireArguments().getString(SelectInstanceDialog.SELECT_INSTANCE_CURRENT_INSTANCE_API_URL_EXTRA))
 
                     (selector.requireDialog() as AlertDialog).getButton(AlertDialog.BUTTON_NEUTRAL).performClick()
+                }
+                // AlertDialog delivers its button callback through the main-thread message queue.
+                instrumentation.waitForIdleSync()
+                scenario.onActivity { activity ->
                     activity.supportFragmentManager.executePendingTransactions()
                     val create = activity.supportFragmentManager.fragments.filterIsInstance<CreateCustomInstanceDialog>().single()
                     assertTrue(create.requireDialog().isShowing)
