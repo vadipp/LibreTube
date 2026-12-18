@@ -33,8 +33,10 @@ class BottomSheetAdapter(
             setDrawables(start = item.drawable)
 
             setOnClickListener {
-                item.onClick.invoke()
-                listener.invoke(position)
+                val currentPosition = holder.bindingAdapterPosition
+                if (currentPosition == androidx.recyclerview.widget.RecyclerView.NO_POSITION) return@setOnClickListener
+                getItem(currentPosition).onClick.invoke()
+                listener.invoke(currentPosition)
             }
         }
     }

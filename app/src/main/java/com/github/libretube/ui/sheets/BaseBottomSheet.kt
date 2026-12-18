@@ -44,7 +44,7 @@ open class BaseBottomSheet(@LayoutRes layoutResId: Int = R.layout.bottom_sheet) 
 
         binding.optionsRecycler.layoutManager = LinearLayoutManager(requireContext())
 
-        adapter = BottomSheetAdapter(listener)
+        adapter = BottomSheetAdapter { index -> listener(index) }
         adapter.submitList(items)
         binding.optionsRecycler.adapter = adapter
 
