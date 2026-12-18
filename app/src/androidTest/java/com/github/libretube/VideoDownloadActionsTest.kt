@@ -71,7 +71,7 @@ class VideoDownloadActionsTest {
         instrumentation.waitForIdleSync()
     }
 
-    @Test fun downloadOpensInternalDialogEvenWithExternalProviderSelected() = runBlocking {
+    @Test fun downloadOpensInternalDialogEvenWithExternalProviderSelected(): Unit = runBlocking {
         DownloadQueue.executionMutex.lock()
         val old = PreferenceHelper.getString(PreferenceKeys.EXTERNAL_DOWNLOAD_PROVIDER, "")
         // An existing queue prevents automatic extraction while we inspect the dialog.
@@ -98,7 +98,7 @@ class VideoDownloadActionsTest {
         }
     }
 
-    @Test fun queueShortcutPersistsDefaultsWithoutOpeningDialog() = runBlocking {
+    @Test fun queueShortcutPersistsDefaultsWithoutOpeningDialog(): Unit = runBlocking {
         // Hold the worker so the test inspects the actual queued row without any extraction.
         DownloadQueue.executionMutex.lock()
         try {
@@ -128,7 +128,7 @@ class VideoDownloadActionsTest {
         }
     }
 
-    @Test fun badgeTracksCompletionDeletionAndRecycledRows() = runBlocking {
+    @Test fun badgeTracksCompletionDeletionAndRecycledRows(): Unit = runBlocking {
         val file = Files.createTempFile(context.cacheDir.toPath(), "badge", ".bin")
         val saved = Download("badge-test", title = "Saved fixture")
         try {
