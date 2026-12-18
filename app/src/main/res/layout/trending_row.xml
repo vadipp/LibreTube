@@ -79,6 +79,21 @@
 
             </androidx.cardview.widget.CardView>
 
+            <com.github.libretube.ui.views.DownloadBadgeView
+                android:id="@+id/download_badge"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:layout_margin="5dp"
+                android:padding="5dp"
+                android:background="@color/duration_background_color"
+                android:contentDescription="@string/downloaded_status"
+                android:src="@drawable/ic_download_folder"
+                android:visibility="gone"
+                app:tint="@color/duration_text_color"
+                app:layout_constraintTop_toTopOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                tools:visibility="visible" />
+
             <View
                 android:id="@+id/watch_progress"
                 style="@style/WatchProgress"

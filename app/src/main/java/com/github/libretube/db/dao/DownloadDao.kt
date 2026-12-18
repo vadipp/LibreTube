@@ -19,6 +19,9 @@ import com.github.libretube.db.obj.DownloadWithItems
 
 @Dao
 interface DownloadDao {
+    @Query("SELECT * FROM downloaditem")
+    fun observeDownloadItems(): kotlinx.coroutines.flow.Flow<List<DownloadItem>>
+
     @Transaction
     @Query("SELECT * FROM download")
     suspend fun getAll(): List<DownloadWithItems>

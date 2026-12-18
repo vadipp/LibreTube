@@ -1,7 +1,10 @@
 package com.github.libretube.helpers
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.util.DisplayMetrics
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.core.os.bundleOf
@@ -22,6 +25,7 @@ import com.github.libretube.services.DownloadService
 import com.github.libretube.ui.dialogs.DownloadDialog
 import com.github.libretube.ui.dialogs.DownloadPlaylistDialog
 import com.github.libretube.ui.dialogs.ShareDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -74,9 +78,7 @@ object DownloadHelper {
             PreferenceHelper.getString(PreferenceKeys.EXTERNAL_DOWNLOAD_PROVIDER, "")
 
         if (externalProviderPackageName.isBlank()) {
-            DownloadDialog().apply {
-                arguments = bundleOf(IntentData.videoId to videoId, IntentData.videoTitle to title)
-            }.show(fragmentManager, DownloadDialog::class.java.name)
+            showInternalDownloadDialog(fragmentManager, videoId, title)
         } else {
             val intent = Intent(Intent.ACTION_VIEW)
                 .setPackage(externalProviderPackageName)
@@ -86,6 +88,32 @@ object DownloadHelper {
                 )
 
             runCatching { context.startActivity(intent) }
+        }
+    }
+
+    fun showInternalDownloadDialog(fragmentManager: FragmentManager, videoId: String, title: String? = null) {
+        DownloadDialog().apply {
+            arguments = bundleOf(IntentData.videoId to videoId, IntentData.videoTitle to title)
+        }.show(fragmentManager, DownloadDialog::class.java.name)
+    }
+
+    /** The dialog and the list shortcut use exactly the same default selection and queue. */
+    suspend fun queueDefaultDownload(activity: Activity, videoId: String, title: String): Boolean {
+        val context = activity.applicationContext
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        activity.windowManager.defaultDisplay.getRealMetrics(metrics)
+        return try {
+            withContext(Dispatchers.IO) {
+                DownloadQueue.enqueue(context, videoId, title, metrics.widthPixels, metrics.heightPixels)
+            }
+            Toast.makeText(context, R.string.queue_queued, Toast.LENGTH_SHORT).show()
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            Toast.makeText(context, R.string.download_options_failed, Toast.LENGTH_SHORT).show()
+            false
         }
     }
 

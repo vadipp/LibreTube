@@ -145,7 +145,8 @@
 
     </LinearLayout>
 
-    <ImageView
+    <com.github.libretube.ui.views.DownloadBadgeView
+        android:contentDescription="@string/downloaded_status"
         android:id="@+id/download_badge"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

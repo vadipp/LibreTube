@@ -396,6 +396,7 @@ class DownloadService : LifecycleService() {
             activeProviders.remove(item.id)
         }
         if (item.videoId in cancelledVideos) return
+        if (item.isFinished) Database.downloadDao().updateDownloadItem(item)
 
         // start the next download if there are any remaining ones enqueued
         startNextEnqueueDownload()

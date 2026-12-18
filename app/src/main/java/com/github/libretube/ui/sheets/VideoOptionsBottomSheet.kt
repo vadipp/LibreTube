@@ -68,11 +68,15 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
             }
 
             VideoBottomSheetItem.Download -> {
-                DownloadHelper.startDownloadDialog(
-                    requireContext(),
+                DownloadHelper.showInternalDownloadDialog(
                     parentFragmentManager,
-                    videoId
+                    videoId,
+                    streamItem.title
                 )
+            }
+
+            VideoBottomSheetItem.QueueDownload -> {
+                DownloadHelper.queueDefaultDownload(requireActivity(), videoId, streamItem.title.orEmpty())
             }
 
             VideoBottomSheetItem.Share -> {
@@ -162,7 +166,10 @@ class VideoOptionsBottomSheet : BaseBottomSheet() {
 
         var optionsList = buildList {
             add(VideoBottomSheetItem.AddToPlaylist)
-            if (!streamItem.isLive) add(VideoBottomSheetItem.Download)
+            if (!streamItem.isLive) {
+                add(VideoBottomSheetItem.Download)
+                add(VideoBottomSheetItem.QueueDownload)
+            }
             add(VideoBottomSheetItem.Share)
         }
 

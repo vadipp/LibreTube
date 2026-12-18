@@ -1,5 +1,9 @@
 # Default download queue
 
+Long-press a video and choose **Download** to open the built-in download dialog,
+even when an external download provider is selected. **Queue download** in that
+menu immediately queues the video without opening the dialog or loading formats.
+
 The download dialog's **Queue default download** action saves the video ID,
 source/account identity, and device screen dimensions immediately. It does not
 require a populated quality list. The Downloads page's **Download queue** button
@@ -53,3 +57,11 @@ identity and storage-boundary tests, completed-file checks, and API 25 tests tha
 migrate the previous database, preserve existing downloads, reopen persisted
 queue state, and verify cancellation wins over late callbacks. Device testing is
 still needed for vendor battery policies and full batch/offline playback behavior.
+
+Video lists show a checked-folder badge for completed local media and a clock
+badge for queued, ongoing or unfinished downloads, including card and
+compact layouts, search, playlists, subscriptions, history and the playback queue.
+Partial or missing media never receive the completed badge; subtitle-only files
+do not receive a media badge. Visible badges share local database/queue status
+and update after enqueue, completion or deletion; recycled rows
+reset immediately. No per-video network request or database migration is needed.

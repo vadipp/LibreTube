@@ -53,6 +53,16 @@
 
     </LinearLayout>
 
+    <com.github.libretube.ui.views.DownloadBadgeView
+        android:id="@+id/download_badge"
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_gravity="center"
+        android:layout_marginStart="6dp"
+        android:contentDescription="@string/downloaded_status"
+        android:src="@drawable/ic_download_folder"
+        android:visibility="gone" />
+
     <ImageView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"

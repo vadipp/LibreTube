@@ -33,6 +33,7 @@ class PlayingQueueAdapter(
         val streamItem = PlayingQueue.getStreams()[position]
         holder.binding.apply {
             ImageHelper.loadImage(streamItem.thumbnail, thumbnail)
+            downloadBadge.videoId = streamItem.url?.toID()
             title.text = streamItem.title
             videoInfo.text = streamItem.uploaderName + "  •  " +
                 DateUtils.formatElapsedTime(streamItem.duration ?: 0)

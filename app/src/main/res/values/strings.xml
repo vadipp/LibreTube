@@ -596,6 +596,9 @@
     <string name="keep_downloading">Keep downloading</string>
     <string name="download_progress_cancel">Downloading %1$d%%. Tap to cancel.</string>
     <string name="download_waiting_cancel">Preparing download. Tap to cancel.</string>
+    <string name="queue_download">Queue download</string>
+    <string name="download_pending_status">Download pending or in progress</string>
+    <string name="downloaded_status">Downloaded</string>
     <string name="queue_default_download">Queue default download</string>
     <string name="choose_download_quality">Choose quality</string>
     <string name="download_queue">Download queue</string>

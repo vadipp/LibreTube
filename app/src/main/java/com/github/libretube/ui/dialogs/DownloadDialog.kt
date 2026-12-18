@@ -26,7 +26,6 @@ import com.github.libretube.db.DatabaseHolder
 import com.github.libretube.extensions.TAG
 import com.github.libretube.extensions.getWhileDigit
 import com.github.libretube.extensions.toastFromMainDispatcher
-import com.github.libretube.helpers.DownloadQueue
 import com.github.libretube.helpers.DownloadQueuePolicy
 import com.github.libretube.helpers.DownloadSelection
 import com.github.libretube.helpers.DownloadHelper
@@ -79,20 +78,11 @@ class DownloadDialog : DialogFragment() {
             optionsGate?.cancel()
             sourceJob?.cancel()
             binding.queueDefaultDownload.isEnabled = false
-            val metrics = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            requireActivity().windowManager.defaultDisplay.getRealMetrics(metrics)
             lifecycleScope.launch {
-                try {
-                    withContext(Dispatchers.IO) {
-                        DownloadQueue.enqueue(requireContext(), videoId, binding.videoTitle.text.toString(), metrics.widthPixels, metrics.heightPixels)
-                    }
-                    Toast.makeText(context, R.string.queue_queued, Toast.LENGTH_SHORT).show()
+                if (DownloadHelper.queueDefaultDownload(requireActivity(), videoId, binding.videoTitle.text.toString())) {
                     dismiss()
-                } catch (e: CancellationException) { throw e }
-                catch (_: Exception) {
+                } else {
                     binding.queueDefaultDownload.isEnabled = true
-                    Toast.makeText(context, R.string.download_options_failed, Toast.LENGTH_SHORT).show()
                 }
             }
         }

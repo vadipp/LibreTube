@@ -58,7 +58,6 @@ class WatchHistoryFragment : DynamicLayoutManagerFragment(R.layout.fragment_watc
         super.onViewCreated(view, savedInstanceState)
 
         val watchHistoryAdapter = WatchHistoryAdapter(
-            viewModel::isVideoDownloaded,
             viewModel::getWatchPosition,
             viewModel::onWatchStatusChanged
         )

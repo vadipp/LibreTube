@@ -81,6 +81,7 @@ class VideoCardsAdapter(private val columnWidthDp: Float? = null) :
                     width = columnWidthDp.dpToPx()
                 }
             }
+            downloadBadge.videoId = videoId
             watchProgress.setWatchProgressLength(videoId, video.duration ?: 0L)
 
             textViewTitle.text = video.title

@@ -48,6 +48,11 @@ sealed class VideoBottomSheetItem(
         drawableRes = R.drawable.ic_download,
     )
 
+    data object QueueDownload : VideoBottomSheetItem(
+        titleStringRes = R.string.queue_download,
+        drawableRes = R.drawable.ic_playlist_add,
+    )
+
     data object Share : VideoBottomSheetItem(
         titleStringRes = R.string.share,
         drawableRes = R.drawable.ic_share,

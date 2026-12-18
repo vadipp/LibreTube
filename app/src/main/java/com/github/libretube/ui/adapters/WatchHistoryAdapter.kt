@@ -9,8 +9,6 @@ import androidx.recyclerview.widget.ListAdapter
 import com.github.libretube.api.obj.WatchHistoryEntry
 import com.github.libretube.constants.IntentData
 import com.github.libretube.databinding.VideoRowBinding
-import com.github.libretube.db.DatabaseHolder
-import com.github.libretube.db.obj.WatchHistoryItem
 import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.toLocalDate
 import com.github.libretube.helpers.ImageHelper
@@ -23,13 +21,8 @@ import com.github.libretube.ui.extensions.setWatchProgressLength
 import com.github.libretube.ui.sheets.VideoOptionsBottomSheet
 import com.github.libretube.ui.viewholders.WatchHistoryViewHolder
 import com.github.libretube.util.TextUtils
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 class WatchHistoryAdapter(
-    private val isVideoDownloaded: (String) -> Boolean,
     private val getWatchPosition: (String) -> Long?,
     private val onWatchStatusChanged: (WatchHistoryEntry, Boolean) -> Unit
 ) :
@@ -96,7 +89,7 @@ class WatchHistoryAdapter(
                 getWatchPosition(video.url!!.toID()),
                 video.duration
             ) else watchProgress.isGone = true
-            downloadBadge.isVisible = isVideoDownloaded(video.url!!.toID())
+            downloadBadge.videoId = video.url?.toID()
         }
     }
 }
