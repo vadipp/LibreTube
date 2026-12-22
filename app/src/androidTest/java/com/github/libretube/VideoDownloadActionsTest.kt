@@ -1,6 +1,8 @@
 package com.github.libretube
 
 import android.content.Intent
+import androidx.appcompat.app.AlertDialog
+import com.github.libretube.ui.dialogs.ManageDownloadDialog
 import android.view.View
 import android.widget.FrameLayout
 import androidx.core.os.bundleOf
@@ -124,6 +126,84 @@ class VideoDownloadActionsTest {
             Database.downloadQueueDao().requestCancel(videoId)
             Database.downloadQueueDao().cancelled(videoId)
             Database.downloadQueueDao().forgetTerminal(videoId)
+            DownloadQueue.executionMutex.unlock()
+        }
+    }
+
+    @Test fun replacementConfirmsDeletionAndOpensQualityChooser(): Unit = exerciseSavedDownload(true)
+
+    @Test fun deleteRemovesSavedCopyWithoutOpeningQualityChooser(): Unit = exerciseSavedDownload(false)
+
+    private fun exerciseSavedDownload(replace: Boolean): Unit = runBlocking {
+        DownloadQueue.executionMutex.lock()
+        val id = "replace-test"
+        val file = Files.createTempFile(context.cacheDir.toPath(), "replace", ".bin")
+        Files.write(file, byteArrayOf(1, 2, 3))
+        val saved = Download(id, title = "Replacement fixture")
+        Database.downloadDao().insertDownload(saved)
+        Database.downloadDao().insertDownloadItem(DownloadItem(type = FileType.VIDEO, videoId = id,
+            fileName = file.fileName.toString(), path = file, quality = "360p", downloadSize = 3))
+        Database.downloadQueueDao().put(QueuedDownload(id, "Fixture", "test", 1280, 720, 1, state = "COMPLETE"))
+        // Keep the chooser local: this unresolved row makes format extraction opt-in.
+        Database.downloadQueueDao().put(QueuedDownload("options-gate", "Fixture", "test", 1280, 720, 1))
+        try {
+            launch().use { scenario ->
+                scenario.onActivity { activity ->
+                    ManageDownloadDialog().apply {
+                        arguments = bundleOf(IntentData.videoId to id, IntentData.videoTitle to saved.title)
+                    }.showNow(activity.supportFragmentManager, "manage-test")
+                }
+                withTimeout(5000) {
+                    var enabled = false
+                    while (!enabled) {
+                        scenario.onActivity { activity ->
+                            val manage = activity.supportFragmentManager.fragments.filterIsInstance<ManageDownloadDialog>().single()
+                            enabled = (manage.requireDialog() as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE).isEnabled
+                        }
+                        if (!enabled) delay(20)
+                    }
+                }
+                if (replace) {
+                    instrumentation.waitForIdleSync()
+                    instrumentation.uiAutomation.takeScreenshot()?.let { screenshot ->
+                        java.io.File(context.filesDir, "manage-download.png").outputStream().use {
+                            screenshot.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+                        }
+                        screenshot.recycle()
+                    }
+                }
+                scenario.onActivity { activity ->
+                    val manage = activity.supportFragmentManager.fragments.filterIsInstance<ManageDownloadDialog>().single()
+                    (manage.requireDialog() as AlertDialog).getButton(if (replace) AlertDialog.BUTTON_POSITIVE else AlertDialog.BUTTON_NEUTRAL).performClick()
+                }
+                instrumentation.waitForIdleSync()
+                assertTrue(Files.exists(file))
+                androidx.test.espresso.Espresso.onView(androidx.test.espresso.matcher.ViewMatchers.withText(R.string.okay))
+                    .inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog())
+                    .perform(androidx.test.espresso.action.ViewActions.click())
+                withTimeout(5000) {
+                    while (Database.downloadDao().findById(id) != null) delay(20)
+                    while (Database.downloadQueueDao().get(id) != null) delay(20)
+                }
+                assertFalse(Files.exists(file))
+                instrumentation.waitForIdleSync()
+                scenario.onActivity { activity ->
+                    activity.supportFragmentManager.executePendingTransactions()
+                    val choosers = activity.supportFragmentManager.fragments.filterIsInstance<DownloadDialog>()
+                    if (replace) {
+                        val chooser = choosers.single()
+                        assertEquals(id, chooser.requireArguments().getString(IntentData.videoId))
+                        assertTrue(chooser.requireDialog().isShowing)
+                    } else assertTrue(choosers.isEmpty())
+                }
+            }
+        } finally {
+            Database.downloadDao().deleteDownload(saved)
+            Database.downloadQueueDao().forgetTerminal(id)
+            Database.downloadQueueDao().requestCancel("options-gate")
+            Database.downloadQueueDao().cancelled("options-gate")
+            Database.downloadQueueDao().forgetTerminal("options-gate")
+            Files.deleteIfExists(file)
             DownloadQueue.executionMutex.unlock()
         }
     }

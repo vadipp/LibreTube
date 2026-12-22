@@ -28,5 +28,8 @@ adb install --no-streaming "${test_apks[0]}"
 # Keep runner crashes and migration failures available even when the gate fails.
 trap 'adb logcat -d > api25-smoke/instrumentation-logcat.txt' EXIT
 adb shell am instrument -w -r "$package.test/androidx.test.runner.AndroidJUnitRunner" | tee api25-smoke/queue-tests.txt
-grep -q 'OK (6 tests)' api25-smoke/queue-tests.txt
+if ! adb exec-out run-as "$package" cat files/manage-download.png > api25-smoke/manage-download.png; then
+  rm -f api25-smoke/manage-download.png
+fi
+grep -q 'OK (8 tests)' api25-smoke/queue-tests.txt
 if grep -Eq 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed' api25-smoke/queue-tests.txt; then exit 1; fi

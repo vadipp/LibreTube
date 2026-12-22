@@ -2,153 +2,83 @@ package com.github.libretube.ui.dialogs
 
 import android.app.Dialog
 import android.content.DialogInterface
-import android.content.Intent
 import android.os.Bundle
-import android.util.Patterns
-import android.widget.Toast
-import androidx.core.net.toUri
-import androidx.core.os.bundleOf
-import androidx.core.view.isVisible
+import android.view.WindowManager
+import androidx.core.app.ActivityCompat
 import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.setFragmentResult
 import androidx.lifecycle.lifecycleScope
-import com.github.libretube.BuildConfig
 import com.github.libretube.R
 import com.github.libretube.api.AutheliaAuth
 import com.github.libretube.api.RetrofitInstance
-import com.github.libretube.enums.SyncServerType
-import com.github.libretube.constants.IntentData
+import com.github.libretube.constants.PreferenceKeys
 import com.github.libretube.databinding.DialogLoginBinding
-import com.github.libretube.extensions.toastFromMainDispatcher
+import com.github.libretube.helpers.BackendAddress
 import com.github.libretube.helpers.PreferenceHelper
-import com.github.libretube.repo.UserDataRepositoryHelper
-import com.github.libretube.ui.preferences.DataManagementSettings.Companion.INSTANCE_DIALOG_REQUEST_KEY
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+/** One editable, encrypted backend account; saving authenticates both services. */
 class LoginDialog : DialogFragment() {
-    private var signInJob: Job? = null
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         val binding = DialogLoginBinding.inflate(layoutInflater)
-        val usesPiped = UserDataRepositoryHelper.syncServerType == SyncServerType.PIPED
-        binding.autheliaPortalLayout.isVisible = usesPiped
-        if (usesPiped) binding.autheliaPortal.setText(
-            AutheliaAuth.session.portalFor(RetrofitInstance.pipedAuthUrl)
-        )
-
-        lifecycleScope.launch {
-            @Suppress("DEPRECATION")
-            val oidcAuthUrl = runCatching {
-                withContext(Dispatchers.IO) {
-                    UserDataRepositoryHelper.userDataRepository.getOidcDeleteAccountUrl("${BuildConfig.APPLICATION_ID}://delete_callback")
-                }
-            }.getOrNull() ?: return@launch
-
-            binding.oidcLogin.isVisible = true
-            binding.oidcLogin.setOnClickListener {
-                val intent = Intent().apply {
-                    action = Intent.ACTION_VIEW
-                    data = oidcAuthUrl.toUri()
-                }
-                activity?.startActivity(intent)
-                dismiss()
-            }
+        val api = RetrofitInstance.pipedAuthUrl
+        binding.backendDomain.setText(PreferenceHelper.getString("backend_domain", "").ifBlank {
+            api.toHttpUrlOrNull()?.takeUnless { it.host == "pipedapi.kavin.rocks" || it.host == "unconfigured.invalid" }
+                ?.newBuilder()?.encodedPath("/")?.build()?.toString()?.removePrefix("https://")?.trimEnd('/').orEmpty()
+        })
+        AutheliaAuth.session.credentialsFor(api)?.let { (username, password) ->
+            binding.username.setText(username)
+            binding.password.setText(password)
         }
-
-        return MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.login)
-            .setPositiveButton(R.string.login, null)
-            .setNegativeButton(R.string.register, null)
+        val result = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.backend_server)
             .setView(binding.root)
-            .show()
-            .apply {
-                getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
-                    val email = binding.username.text?.toString()
-                    val password = binding.password.text?.toString()
-
-                    if (!email.isNullOrEmpty() && !password.isNullOrEmpty()) {
-                        signIn(email, password, portalUrl = binding.autheliaPortal.text?.toString().orEmpty())
-                    } else {
-                        Toast.makeText(context, R.string.empty, Toast.LENGTH_SHORT).show()
-                    }
+            .setPositiveButton(R.string.save, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        result.setOnShowListener {
+            result.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            result.getButton(DialogInterface.BUTTON_POSITIVE).setOnClickListener {
+                val address = try { BackendAddress(binding.backendDomain.text.toString()) }
+                catch (e: IllegalArgumentException) {
+                    binding.backendDomain.error = e.message
+                    return@setOnClickListener
                 }
-                getButton(DialogInterface.BUTTON_NEGATIVE).setOnClickListener {
-                    if (!binding.autheliaPortal.text.isNullOrBlank()) {
-                        Toast.makeText(context, R.string.authelia_register_unavailable, Toast.LENGTH_LONG).show()
-                        return@setOnClickListener
-                    }
-                    val email = binding.username.text?.toString().orEmpty()
-                    val password = binding.password.text?.toString().orEmpty()
-
-                    if (isEmail(email)) {
-                        showPrivacyAlertDialog(email, password)
-                    } else if (email.isNotEmpty() && password.isNotEmpty()) {
-                        signIn(email, password, true)
-                    } else {
-                        Toast.makeText(context, R.string.empty, Toast.LENGTH_SHORT).show()
+                val username = binding.username.text.toString().trim()
+                val password = binding.password.text.toString()
+                if (username.isBlank() || password.isEmpty()) {
+                    binding.password.error = getString(R.string.empty)
+                    return@setOnClickListener
+                }
+                result.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = false
+                result.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = false
+                isCancelable = false
+                lifecycleScope.launch {
+                    try {
+                        withContext(Dispatchers.IO) {
+                            AutheliaAuth.session.configure(address.api, address.portal, username, password)
+                            PreferenceHelper.putString(PreferenceKeys.AUTH_INSTANCE, address.api)
+                            PreferenceHelper.putString("backend_domain", address.domain)
+                            PreferenceHelper.setUsername(username)
+                            RetrofitInstance.apiLazyMgr.reset()
+                        }
+                        dismiss()
+                        ActivityCompat.recreate(requireActivity())
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        binding.password.error = getString(R.string.backend_save_failed)
+                        result.getButton(DialogInterface.BUTTON_POSITIVE).isEnabled = true
+                        result.getButton(DialogInterface.BUTTON_NEGATIVE).isEnabled = true
+                        isCancelable = true
                     }
                 }
             }
-    }
-
-    private fun signIn(
-        username: String,
-        password: String,
-        createNewAccount: Boolean = false,
-        portalUrl: String = ""
-    ) {
-        if (signInJob?.isActive == true) return
-        signInJob = lifecycleScope.launch(Dispatchers.IO) {
-            @Suppress("DEPRECATION") val token = try {
-                if (UserDataRepositoryHelper.syncServerType == SyncServerType.PIPED) {
-                    if (portalUrl.isNotBlank()) {
-                        AutheliaAuth.session.login(RetrofitInstance.pipedAuthUrl, portalUrl.trim(), username, password)
-                    } else {
-                        AutheliaAuth.session.clear()
-                    }
-                }
-                if (createNewAccount) {
-                    UserDataRepositoryHelper.userDataRepository.register(username, password)
-                } else {
-                    UserDataRepositoryHelper.userDataRepository.login(username, password)
-                }
-            } catch (e: Exception) {
-                context?.toastFromMainDispatcher(e.message.orEmpty())
-                return@launch
-            }
-
-            context?.toastFromMainDispatcher(
-                if (createNewAccount) R.string.registered else R.string.loggedIn
-            )
-
-            PreferenceHelper.setToken(token)
-            PreferenceHelper.setUsername(username)
-
-            withContext(Dispatchers.Main) {
-                setFragmentResult(
-                    INSTANCE_DIALOG_REQUEST_KEY,
-                    bundleOf(IntentData.loginTask to true)
-                )
-            }
-            dialog?.dismiss()
         }
-    }
-
-    private fun showPrivacyAlertDialog(email: String, password: String) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.privacy_alert)
-            .setMessage(R.string.username_email)
-            .setNegativeButton(R.string.proceed) { _, _ ->
-                signIn(email, password, true)
-            }
-            .setPositiveButton(R.string.cancel, null)
-            .show()
-    }
-
-    private fun isEmail(text: String): Boolean {
-        return Patterns.EMAIL_ADDRESS.toRegex().matches(text)
+        return result
     }
 }

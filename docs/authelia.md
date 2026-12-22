@@ -1,71 +1,42 @@
-# Piped instances protected by Authelia
+# Backend account
 
-In Account settings choose Piped as the synchronization provider, select the
-instance API, and open Login. Enter the account username and password and the
-optional Authelia portal URL, for example `https://video.example.com/authelia/`.
-The portal must be the URL you would normally visit to sign in, including any
-subpath. Do not enter the API URL in this field unless it also hosts the portal.
+Open Account settings and choose **Domain, username and password**. Enter the
+backend base domain, for example `video.example.com`, and save. HTTPS is required.
+The app resolves the Piped API at `/_piped/api/` and the authentication portal at
+`/authelia/` on that domain. No service paths or separate instance selection are
+needed. The same form is available during initial setup.
 
-The same credentials are submitted first to Authelia and then to Piped. This
-requires the two accounts to have matching credentials. Only one-factor Authelia
-policies are supported; installations requiring a second factor need interactive
-login instead. Leaving the portal field empty preserves ordinary Piped login.
-Registration through an Authelia-protected instance is not supported here.
+Saving signs into Authelia and Piped with the same credentials. Both accounts
+must already exist with matching credentials; background login supports
+one-factor policies. A failed save keeps the previous configuration. Open the
+form again to edit any one field; the other fields are prefilled from encrypted
+credential storage. Passwords are excluded from Android view-state backups.
 
-The app requests “remember me”. Session lifetime remains controlled by the server;
-it does not request an infinite lifetime. The shared username and password are
-retained encrypted alongside the session. If the gateway rejects a session, the
-app signs in to Authelia and Piped again and retries the request once with the new
-cookie and Piped token. Concurrent expired requests share the refresh operation.
-A failed automatic login stops further attempts until you sign in manually (or
-restart the app), avoiding a loop of invalid-password requests. The Piped token
-and Authelia cookie are independent. A server restart can invalidate the Authelia
-session even if its cookie has not expired; automatic login handles that case.
+Credentials and cookies remain encrypted with Android Keystore in the app’s
+no-backup directory. Expired sessions renew automatically, with a single retry;
+a rejected renewal stops repeated attempts until settings are saved or the app
+restarts. Cookie scope and TLS validation remain enforced.
 
-Credentials and session cookies are encrypted with an Android Keystore key and saved outside
-Android's backup directories. They are restricted to HTTPS and the exact
-configured API/portal origins, plus the image-proxy origin advertised by the
-authenticated instance configuration. Cookies are never automatically sent to
-other sibling sites, YouTube, SponsorBlock or other external services. Cookie
-renewal responses update the stored session. Signing out or switching account
-instances removes the local credentials and Authelia session; it does not revoke sessions on other
-devices or delete existing offline downloads. Debug logging excludes login bodies
-and response bodies.
+This fork always uses Piped for browsing, account synchronization, playback and
+downloads. Direct YouTube extraction/media and LibreTube sync-server selection
+are disabled, including when restoring older settings. Offline downloads remain
+available without configuring a server. Android 7.1/API 25 is supported.
 
-The authentication branch follows the current default branch. The separate
-playback-restoration branch adds **Use Piped for browsing, playback and downloads**
-under Player settings. Select Piped and sign in in Account settings before
-enabling it. It uses the same instance API for browsing and stream extraction,
-keeps the returned media proxy URLs and their signatures intact, and sends
-Authelia cookies through the player, HLS/subtitles, images and downloads.
-Piped mode does not silently switch to local extraction: direct YouTube media
-URLs or redirects are rejected. Restart any currently playing video or active
-download after changing the mode. Turning the option off retains upstream local
-playback. Both extraction modes support Android 7.1 (API 25) or newer.
+## Saved video quality
 
-Tests cover TLS cookie scope, persistence, credential encoding, redirect handling,
-first-factor-only rejection, and expiration errors using a local HTTPS server:
+The player keeps a **Downloaded** button for saved videos, including offline
+playback. It opens saved quality details and **Delete from downloads** or
+**Delete and download again**. Both actions ask for confirmation. Replacement
+removes the old copy, pauses its playback, and opens the internal quality chooser;
+an internet connection is needed to fetch formats and download again. Only one
+quality is retained per video. Cancelling the confirmation keeps the current copy;
+cancelling the chooser after deletion leaves the video without a saved copy.
 
-```sh
-./gradlew -p tools/auth-session-tests test
-./gradlew testDebugUnitTest assembleDebug
-```
-
-The HTTP/session suite uses the production source with OkHttp’s JVM variant,
-without the Android SDK or Room/KSP processing. It lives in the standalone
-project because Android’s OkHttp artifact requires a real Android context for
-its public-suffix assets (ordinary Android JVM stubs cannot provide one):
-
-```sh
-./gradlew -p tools/auth-session-tests test
-```
-
-Device verification: log in, load account playlists/feed and thumbnails, force-stop
-and reopen the app, then log out and verify a fresh login is required. Test an
-expired server session for automatic login. On the playback-restoration branch,
-enable Piped mode, play and seek a video, and inspect server access to confirm
-media requests reach the instance proxy. Download it and verify playback after
-disabling networking. The authentication-only branch uses local extraction.
+CI covers domain validation, editable settings, encrypted-session credential
+reuse/failed-edit rollback, deletion and replacement, existing download behavior,
+strict API lint, and API 25 startup/instrumentation before release publication.
+Physical-device authentication, playback and offline decoding still need device
+verification.
 
 ## Fork builds and updates
 

@@ -68,7 +68,7 @@ import kotlin.time.Clock
 
 object PlayerHelper {
     val usePipedPlayback: Boolean
-        get() = PreferenceHelper.getBoolean(PreferenceKeys.PIPED_PLAYBACK, false)
+        get() = true
 
     @OptIn(androidx.media3.common.util.UnstableApi::class)
     fun authenticatedDataSourceFactory(context: Context): DefaultDataSource.Factory {

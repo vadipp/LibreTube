@@ -56,6 +56,33 @@ class AutheliaSessionTest {
             .setBody("""{"imageProxyUrl":"https://proxy.example.test:${api.port}/"}"""))
     }
 
+    @Test fun settingsEditsPersistCredentialsAndRefreshBothLogins() {
+        enqueueLogin()
+        server.enqueue(MockResponse().setBody("""{"token":"first-token"}"""))
+        var token = ""
+        val session = AutheliaSession(persist = { saved = it }, clientBuilder = ::builder, updatePipedToken = { token = it })
+        session.configure(api.toString(), portal.toString(), "user", "old-password")
+        assertEquals("first-token", token)
+        assertEquals("old-password", AutheliaSession(saved).credentialsFor(api.toString())!!.second)
+        assertNull(session.credentialsFor("https://different.example.test/"))
+        val working = saved
+        enqueueLogin()
+        server.enqueue(MockResponse().setResponseCode(401))
+        try {
+            session.configure(api.toString(), portal.toString(), "user", "bad-password")
+            fail("Rejected Piped login was accepted")
+        } catch (_: IOException) { }
+        assertEquals(working, saved)
+        assertEquals("first-token", token)
+        assertEquals("old-password", session.credentialsFor(api.toString())!!.second)
+        enqueueLogin()
+        server.enqueue(MockResponse().setBody("""{"token":"second-token"}"""))
+        session.configure(api.toString(), portal.toString(), "user", "new-password")
+        assertEquals("second-token", token)
+        assertEquals("user", session.credentialsFor(api.toString())!!.first)
+        assertEquals("new-password", AutheliaSession(saved).credentialsFor(api.toString())!!.second)
+    }
+
     @Test fun `background login reuses credentials and keeps secrets out of diagnostics`() {
         enqueueLogin()
         val session = session()

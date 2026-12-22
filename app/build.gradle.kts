@@ -193,6 +193,7 @@ dependencies {
     /* Testing */
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.espressoCore)
     androidTestImplementation("androidx.test:runner:1.7.0")
 }
 

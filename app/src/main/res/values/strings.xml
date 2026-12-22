@@ -613,4 +613,14 @@
     <string name="queue_instance_changed">Waiting for the original instance and account</string>
     <string name="queue_cancelling">Cancelling…</string>
     <string name="queue_manual_options">A batch is queued. Queue this video too, or choose quality for a manual download.</string>
+    <string name="backend_server">Backend server</string>
+    <string name="backend_settings">Domain, username and password</string>
+    <string name="backend_domain">Server domain</string>
+    <string name="backend_save_failed">Could not save. Check the domain and credentials, then try again.</string>
+    <string name="manage_download">Manage download</string>
+    <string name="downloaded_video">Downloaded</string>
+    <string name="replace_download">Delete and download again</string>
+    <string name="replace_download_message">The current download will be deleted. You can then choose a new quality. An internet connection is required to download it again.</string>
+    <string name="download_manage_failed">Could not delete the download. Wait for any active download to finish, then try again.</string>
+    <string name="delete_download_confirm">Delete the saved copy of this video?</string>
 </resources>

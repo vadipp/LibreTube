@@ -20,7 +20,7 @@ object RetrofitInstance {
     val pipedAuthUrl
         get() = PreferenceHelper.getString(
             PreferenceKeys.AUTH_INSTANCE,
-            PIPED_API_URL
+            "https://unconfigured.invalid/"
         )
 
     val libretubeSyncServerUrl

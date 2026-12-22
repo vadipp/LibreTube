@@ -74,6 +74,8 @@ import com.github.libretube.extensions.toID
 import com.github.libretube.extensions.togglePlayPauseState
 import com.github.libretube.extensions.updateIfChanged
 import com.github.libretube.helpers.BackgroundHelper
+import com.github.libretube.ui.dialogs.ManageDownloadDialog
+import com.github.libretube.helpers.DownloadedVideos
 import com.github.libretube.helpers.DownloadProgressTracker
 import com.github.libretube.helpers.DownloadQueue
 import com.github.libretube.helpers.DownloadQueuePolicy
@@ -140,6 +142,7 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
     private lateinit var playerController: MediaController
 
     // Video information passed by the intent
+    private var savedDownloadStates = emptyMap<String, DownloadedVideos.State>()
     private var queuedDownloads = emptyMap<String, com.github.libretube.db.obj.QueuedDownload>()
     private lateinit var videoId: String
     private var playlistId: String? = null
@@ -446,6 +449,12 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DownloadProgressTracker.downloads.sample(200).collect { renderDownloadProgress() } }
                 launch {
+                    DownloadedVideos.states.collect { states ->
+                        savedDownloadStates = states
+                        renderDownloadProgress()
+                    }
+                }
+                launch {
                     DatabaseHolder.Database.downloadQueueDao().observe().collect { entries ->
                         queuedDownloads = entries.filter { DownloadQueuePolicy.active(it.state) }.associateBy { it.videoId }
                         renderDownloadProgress()
@@ -750,10 +759,19 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
             PlayingQueue.getNext()?.let { next -> playVideo(next) }
         }
 
+        childFragmentManager.setFragmentResultListener(ManageDownloadDialog.PAUSE_FOR_DELETE, viewLifecycleOwner) { _, result ->
+            if (result.getString(IntentData.videoId) == videoId && ::playerController.isInitialized) playerController.pause()
+        }
         binding.relPlayerDownload.setOnClickListener {
             if (!this::streams.isInitialized) return@setOnClickListener
 
-            DownloadHelper.startDownloadDialog(requireContext(), childFragmentManager, videoId, streams.title)
+            if (savedDownloadStates.containsKey(videoId) || isOffline) {
+                ManageDownloadDialog().apply {
+                    arguments = bundleOf(IntentData.videoId to videoId, IntentData.videoTitle to streams.title)
+                }.show(childFragmentManager, ManageDownloadDialog::class.java.name)
+            } else {
+                DownloadHelper.showInternalDownloadDialog(childFragmentManager, videoId, streams.title)
+            }
         }
 
         binding.downloadProgressButton.setOnClickListener {
@@ -1488,9 +1506,13 @@ class PlayerFragment : Fragment(R.layout.fragment_player), CustomPlayerCallback 
 
     private fun renderDownloadProgress() {
         val view = _binding ?: return
-        val allowed = this::streams.isInitialized && !streams.isLive && !isOffline
+        val allowed = this::streams.isInitialized && !streams.isLive
         val progress = if (this::videoId.isInitialized) DownloadProgressTracker.downloads.value[videoId] else null
         val queued = if (this::videoId.isInitialized) queuedDownloads[videoId] else null
+        val completed = this::videoId.isInitialized && savedDownloadStates[videoId] == DownloadedVideos.State.COMPLETE
+        view.relPlayerDownload.setText(if (completed) R.string.downloaded_video else R.string.download)
+        view.relPlayerDownload.setIconResource(if (completed) R.drawable.ic_download_folder else R.drawable.ic_download)
+        view.relPlayerDownload.contentDescription = getString(if (completed) R.string.manage_download else R.string.download)
         view.relPlayerDownload.isVisible = allowed && progress == null && queued == null
         view.downloadProgressButton.isVisible = allowed && (progress != null || queued != null)
         val percent = if (queued != null) {

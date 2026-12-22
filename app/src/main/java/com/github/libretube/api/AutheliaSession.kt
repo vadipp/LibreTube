@@ -82,6 +82,32 @@ class AutheliaSession(
     fun portalFor(api: String): String = state?.takeIf { it.api == api.toHttpUrl().toString() }
         ?.portal.orEmpty()
 
+    /** Values are used only to prefill the editable settings form; never log them. */
+    fun credentialsFor(api: String): Pair<String, String>? = state
+        ?.takeIf { it.api == api.toHttpUrl().toString() && it.username != null && it.password != null }
+        ?.let { it.username!! to it.password!! }
+
+    /** Keep the working configuration if either gateway or Piped rejects an edit. */
+    fun configure(api: String, portal: String, username: String, password: String) {
+        synchronized(loginLock) {
+            val previous = state
+            val previousToken = refreshedPipedToken
+            try {
+                performLogin(api, portal, username, password)
+                refreshPipedToken()
+                automaticLoginFailed = false
+            } catch (e: Exception) {
+                synchronized(this) {
+                    state = previous
+                    refreshedPipedToken = previousToken
+                    generation++
+                    persist(previous)
+                }
+                throw e
+            }
+        }
+    }
+
     @Synchronized
     fun clear() {
         generation++
